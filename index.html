@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Secret Santa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: joyeux, festif, un jeu entre amis
+   IDEA: une roue de fête foraine sous la neige, comme un stand de marché de Noël
+   PICTURE: la grande roue rouge/crème/sapin/or avec ampoules et flèche dorée
+   COLOUR and TYPE: rouge papier cadeau, or, crème ; Mountains of Christmas + Nunito
+   LAYOUT: titre en haut, roue au centre, carte crème des actions dessous (à côté sur grand écran) */
+:root{--bg:#8e1023;--bg2:#4e0613;--ink:#fff6e8;--gold:#f1c24b;--pine:#1f5c45;--cream:#fbf4e6;--red:#c8102e;--paper-ink:#3a0710;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;
+  background:radial-gradient(ellipse at 50% 30%,#b3162e 0%,var(--bg) 45%,var(--bg2) 100%) fixed}
+#snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.flake{position:absolute;top:-12px;border-radius:50%;background:#fff;opacity:.8;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(var(--dx),110vh)}}
+main{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 48px}
+header{text-align:center;margin-bottom:clamp(12px,3vw,28px)}
+h1{font:700 clamp(44px,8vw,76px)/1.05 "Mountains of Christmas",cursive;margin:0;color:var(--gold);text-shadow:0 3px 0 #5c0816,0 0 24px rgba(241,194,75,.35)}
+header p{margin:6px 0 0;font-size:17px;opacity:.9}
+.stage{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(20px,4vw,48px);align-items:center}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}}
+.wheel-wrap{position:relative;width:min(100%,480px);aspect-ratio:1;margin:0 auto;filter:drop-shadow(0 18px 30px rgba(0,0,0,.45))}
+.wheel-wrap svg{position:absolute;inset:0;width:100%;height:100%}
+#wheel{transition:transform 5.4s cubic-bezier(.12,.72,.08,1)}
+#wheel text{font-family:Nunito,sans-serif;font-weight:800}
+.bulb{animation:blink 1.2s steps(2) infinite}.bulb.b{animation-delay:.6s}
+@keyframes blink{50%{fill:#fff2b8}}
+.card{background:var(--cream);color:var(--paper-ink);border-radius:22px;padding:clamp(20px,3vw,30px);box-shadow:0 14px 34px rgba(0,0,0,.35);border:3px solid var(--gold)}
+.card h2{font:700 30px/1.1 "Mountains of Christmas",cursive;margin:0 0 10px;color:var(--red)}
+.card p{margin:0 0 14px}
+.muted{font-size:14px;opacity:.75}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input[type=text]{flex:1 1 180px;font:inherit;font-size:16px;padding:11px 14px;min-height:46px;border-radius:12px;border:2px solid #d9c9a8;background:#fff;color:var(--paper-ink)}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button,.btn{font:800 16px/1 Nunito,sans-serif;min-height:46px;padding:0 20px;border-radius:12px;border:0;cursor:pointer;background:var(--red);color:#fff;box-shadow:0 4px 0 #7a0a1b;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #7a0a1b}
+button:disabled{opacity:.5;cursor:default}
+button.alt,.btn.alt{background:var(--pine);box-shadow:0 4px 0 #0f3528}
+button.ghost{background:transparent;color:var(--paper-ink);box-shadow:none;text-decoration:underline;padding:0 6px}
+button.big{width:100%;font-size:19px;min-height:56px;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;padding:0;list-style:none}
+.chips li{display:flex;align-items:center;gap:4px;background:#fff;border:2px solid #e7d7b6;border-radius:999px;padding:4px 4px 4px 14px;font-weight:700}
+.chips button{min-height:32px;width:32px;padding:0;border-radius:50%;background:#f3e3e5;color:var(--red);box-shadow:none;font-size:18px}
+.err{color:var(--red);font-weight:700;font-size:15px;min-height:1.4em;margin:8px 0 0}
+.link-box{margin-top:16px;padding:14px;border-radius:14px;background:#f1e5cc}
+.link-box input{width:100%;font-size:14px;margin-bottom:10px}
+.reveal{text-align:center}
+.reveal .who{font:700 clamp(40px,7vw,60px)/1.05 "Mountains of Christmas",cursive;color:var(--red);margin:6px 0 12px;word-break:break-word}
+.hidden{display:none!important}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:5;width:100%;height:100%}
+footer{text-align:center;margin-top:32px;font-size:14px;opacity:.8}
+footer a{color:var(--gold)}
+@media(prefers-reduced-motion:reduce){#wheel{transition-duration:.01s}.flake,.bulb{animation:none}}
+</style>
+</head>
+<body>
+<div id="snow"></div>
+<canvas id="confetti"></canvas>
+<main>
+  <header>
+    <h1>Secret Santa</h1>
+    <p id="tagline">Fais tourner la roue pour savoir à qui tu offres un cadeau</p>
+  </header>
+
+  <div class="stage">
+    <div class="wheel-wrap" aria-hidden="true">
+      <svg id="wheel" viewBox="-215 -215 430 430"></svg>
+      <svg viewBox="-215 -215 430 430">
+        <circle r="206" fill="none" stroke="#f1c24b" stroke-width="14"/>
+        <circle r="213" fill="none" stroke="#7a0a1b" stroke-width="3"/>
+        <g id="bulbs"></g>
+        <circle r="34" fill="#f1c24b" stroke="#7a0a1b" stroke-width="4"/>
+        <path d="M0-20 5.9-8.1 19-6.2 9.5 3 11.8 16.2 0 10 -11.8 16.2 -9.5 3 -19-6.2 -5.9-8.1Z" fill="#c8102e"/>
+        <path d="M-17-222 17-222 0-182Z" fill="#f1c24b" stroke="#7a0a1b" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- Vue organisateur -->
+    <section id="org" class="card hidden">
+      <h2>Organise le tirage</h2>
+      <p>Ajoute les prénoms des participants, puis crée le lien à leur envoyer.</p>
+      <form id="addForm" class="row">
+        <input type="text" id="newName" placeholder="Prénom" autocomplete="off" maxlength="30" aria-label="Prénom à ajouter">
+        <button type="submit" class="alt">Ajouter</button>
+      </form>
+      <p class="err" id="orgErr"></p>
+      <ul class="chips" id="chips"></ul>
+      <p class="muted" id="count"></p>
+      <button class="big" id="makeLink">Créer le lien du tirage</button>
+      <div class="link-box hidden" id="linkBox">
+        <p><strong>Envoie ce lien à tout le monde</strong></p>
+        <input type="text" id="linkOut" readonly aria-label="Lien du tirage">
+        <div class="row">
+          <button id="copy">Copier le lien</button>
+          <a class="btn alt" id="openLink" href="#">Tester</a>
+        </div>
+        <p class="muted" style="margin:10px 0 0">Si tu changes la liste, crée un nouveau lien et renvoie-le à tout le monde.</p>
+      </div>
+    </section>
+
+    <!-- Vue participant -->
+    <section id="play" class="card hidden">
+      <div id="step1">
+        <h2>Qui es-tu ?</h2>
+        <p>Écris ton prénom pour débloquer la roue.</p>
+        <form id="meForm" class="row">
+          <input type="text" id="meName" list="nameList" placeholder="Ton prénom" autocomplete="off" aria-label="Ton prénom">
+          <button type="submit">C'est moi</button>
+        </form>
+        <datalist id="nameList"></datalist>
+        <p class="err" id="playErr"></p>
+      </div>
+      <div id="step2" class="hidden">
+        <h2 id="hello"></h2>
+        <p>La roue contient tous les autres participants. À toi de jouer !</p>
+        <button class="big" id="spin">Tourner la roue</button>
+        <p class="muted" style="margin:12px 0 0">Le Père Noël veille : chacun tombe sur une personne différente, et relancer redonne toujours le même nom.</p>
+        <button class="ghost" id="notMe" style="margin-top:8px">Ce n'est pas moi</button>
+      </div>
+      <div id="step3" class="reveal hidden">
+        <p style="margin:0">Tu offres un cadeau à</p>
+        <div class="who" id="who"></div>
+        <p class="muted">Chut… garde le secret jusqu'au jour J !</p>
+        <button class="alt" id="again">Revoir la roue</button>
+      </div>
+    </section>
+  </div>
+
+  <footer><a href="#" id="newDraw">Organiser un autre tirage</a></footer>
+</main>
+
+<script>
+{
+// Lien de base des invitations. Laisse vide : la page utilise sa propre adresse (GitHub Pages, etc.).
+const BASE = '';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+const enc = o => [...new TextEncoder().encode(JSON.stringify(o))].map(b => b.toString(16).padStart(2, '0')).join('');
+const dec = h => JSON.parse(new TextDecoder().decode(new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)))));
+const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Tirage : un seul grand cercle mélangé => personne ne se tire soi-même, chacun est tiré une seule fois
+function draw(n, seed) {
+  const r = rng(seed), o = [...Array(n).keys()];
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+  const m = {}; o.forEach((v, i) => m[v] = o[(i + 1) % n]); return m;
+}
+
+// ---------- Roue ----------
+const COLS = [['#c8102e', '#fff6e8'], ['#fbf4e6', '#7a0a1b'], ['#1f5c45', '#fff6e8'], ['#e9b949', '#4e0613']];
+const wheel = $('#wheel');
+let rot = 0, list = [];
+function drawWheel(names) {
+  list = names;
+  const n = names.length, R = 199, seg = 360 / n, rad = d => (d - 90) * Math.PI / 180;
+  const fs = Math.max(12, Math.min(24, 260 / n + 6));
+  wheel.style.transition = 'none'; rot = 0; wheel.style.transform = 'rotate(0deg)';
+  void wheel.getBoundingClientRect(); wheel.style.transition = '';
+  if (!n) { wheel.innerHTML = `<circle r="${R}" fill="#fbf4e6"/>`; return; }
+  wheel.innerHTML = names.map((name, i) => {
+    let c = i % 4; if (n > 1 && i === n - 1 && c === 0) c = 2;
+    const [f, t] = COLS[c], a0 = rad(i * seg), a1 = rad((i + 1) * seg);
+    const shape = n === 1 ? `<circle r="${R}" fill="${f}"/>` :
+      `<path d="M0 0L${R * Math.cos(a0)} ${R * Math.sin(a0)}A${R} ${R} 0 ${seg > 180 ? 1 : 0} 1 ${R * Math.cos(a1)} ${R * Math.sin(a1)}Z" fill="${f}" stroke="#7a0a1b" stroke-width="1.5"/>`;
+    const label = name.length > 13 ? name.slice(0, 12) + '…' : name;
+    return shape + `<text transform="rotate(${i * seg + seg / 2 - 90}) translate(${R - 20} 0)" text-anchor="end" dominant-baseline="central" font-size="${fs}" fill="${t}">${esc(label)}</text>`;
+  }).join('');
+}
+$('#bulbs').innerHTML = Array.from({length: 24}, (_, i) => {
+  const a = i * 15 * Math.PI / 180;
+  return `<circle class="bulb${i % 2 ? ' b' : ''}" cx="${206 * Math.cos(a)}" cy="${206 * Math.sin(a)}" r="4.5" fill="#fff6e8" stroke="#b8860b" stroke-width="1"/>`;
+}).join('');
+function spinTo(idx) {
+  return new Promise(done => {
+    const seg = 360 / list.length, target = -(idx * seg + seg / 2) + (Math.random() - .5) * seg * .6;
+    rot += 360 * 6 + (((target - rot) % 360) + 360) % 360;
+    wheel.style.transform = `rotate(${rot}deg)`;
+    setTimeout(done, reduce ? 50 : 5500);
+  });
+}
+
+// ---------- Confettis & neige ----------
+function confetti() {
+  if (reduce) return;
+  const cv = $('#confetti'), ctx = cv.getContext('2d'), W = cv.width = innerWidth, H = cv.height = innerHeight;
+  const cols = ['#f1c24b', '#fff6e8', '#1f5c45', '#ff4d6d'];
+  const ps = Array.from({length: 160}, () => ({x: W / 2, y: H / 3, vx: (Math.random() - .5) * 16, vy: Math.random() * -14 - 4, s: 5 + Math.random() * 6, c: cols[Math.floor(Math.random() * 4)], r: Math.random() * 6}));
+  let f = 0;
+  (function tick() {
+    ctx.clearRect(0, 0, W, H);
+    ps.forEach(p => { p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += .1;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore(); });
+    if (++f < 200) requestAnimationFrame(tick); else ctx.clearRect(0, 0, W, H);
+  })();
+}
+if (!reduce) $('#snow').innerHTML = Array.from({length: 40}, () => {
+  const s = 2 + Math.random() * 5;
+  return `<i class="flake" style="left:${Math.random() * 100}%;width:${s}px;height:${s}px;--dx:${(Math.random() - .5) * 120}px;animation-duration:${7 + Math.random() * 9}s;animation-delay:-${Math.random() * 16}s"></i>`;
+}).join('');
+
+// ---------- Vue organisateur ----------
+let names;
+try { names = JSON.parse(localStorage.getItem('ss-names')) || null; } catch (e) { names = null; }
+if (!Array.isArray(names)) names = ['Léa', 'Hugo', 'Camille', 'Mehdi', 'Inès', 'Tom'];
+const save = () => { try { localStorage.setItem('ss-names', JSON.stringify(names)); } catch (e) {} };
+function renderOrg() {
+  $('#chips').innerHTML = names.map((n, i) => `<li>${esc(n)}<button type="button" data-i="${i}" aria-label="Retirer ${esc(n)}">×</button></li>`).join('');
+  $('#count').textContent = names.length ? `${names.length} participant${names.length > 1 ? 's' : ''}` : 'Aucun participant pour l’instant.';
+  $('#linkBox').classList.add('hidden');
+  drawWheel(names);
+}
+$('#addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('#newName').value.trim().replace(/\s+/g, ' ');
+  if (!v) return;
+  if (names.some(n => norm(n) === norm(v))) { $('#orgErr').textContent = `${v} est déjà dans la liste.`; return; }
+  names.push(v); $('#newName').value = ''; $('#orgErr').textContent = ''; save(); renderOrg(); $('#newName').focus();
+});
+$('#chips').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  names.splice(+b.dataset.i, 1); save(); renderOrg();
+});
+$('#makeLink').addEventListener('click', () => {
+  if (names.length < 3) { $('#orgErr').textContent = 'Il faut au moins 3 participants.'; return; }
+  $('#orgErr').textContent = '';
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+  const url = (BASE || location.href.split('#')[0]) + '#s' + enc({n: names, s: seed});
+  $('#linkOut').value = url; $('#openLink').href = url;
+  $('#linkBox').classList.remove('hidden');
+});
+$('#copy').addEventListener('click', async () => {
+  const b = $('#copy');
+  try { await navigator.clipboard.writeText($('#linkOut').value); b.textContent = 'Copié !'; }
+  catch (e) { $('#linkOut').select(); b.textContent = 'Sélectionné : Ctrl+C'; }
+  setTimeout(() => b.textContent = 'Copier le lien', 2000);
+});
+$('#openLink').addEventListener('click', e => { e.preventDefault(); location.hash = $('#linkOut').value.split('#')[1]; });
+
+// ---------- Vue participant ----------
+let game = null, me = -1, others = [];
+function show(step) { ['#step1', '#step2', '#step3'].forEach(s => $(s).classList.toggle('hidden', s !== step)); }
+$('#meForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = norm($('#meName').value);
+  me = game.n.findIndex(n => norm(n) === v);
+  if (me < 0) { $('#playErr').textContent = 'Prénom introuvable. Participants : ' + game.n.join(', '); return; }
+  $('#playErr').textContent = '';
+  others = game.n.filter((_, i) => i !== me);
+  drawWheel(others);
+  $('#hello').textContent = `Salut ${game.n[me]} !`;
+  $('#spin').disabled = false;
+  show('#step2'); $('#spin').focus();
+});
+$('#spin').addEventListener('click', async () => {
+  $('#spin').disabled = true; $('#notMe').disabled = true;
+  const target = game.n[game.map[me]];
+  await spinTo(others.indexOf(target));
+  $('#who').textContent = target;
+  $('#notMe').disabled = false;
+  show('#step3'); confetti();
+});
+$('#again').addEventListener('click', () => { drawWheel(others); $('#spin').disabled = false; show('#step2'); });
+$('#notMe').addEventListener('click', () => { $('#meName').value = ''; drawWheel(game.n); show('#step1'); $('#meName').focus(); });
+$('#newDraw').addEventListener('click', e => { e.preventDefault(); history.replaceState(null, '', location.href.split('#')[0]); route(); });
+
+// ---------- Routage ----------
+function route() {
+  game = null;
+  const h = location.hash.slice(1);
+  if (h[0] === 's') {
+    try { const d = dec(h.slice(1)); if (Array.isArray(d.n) && d.n.length >= 3) game = {n: d.n.map(String), map: draw(d.n.length, d.s >>> 0)}; } catch (e) {}
+  }
+  $('#org').classList.toggle('hidden', !!game);
+  $('#play').classList.toggle('hidden', !game);
+  $('#newDraw').parentElement.classList.toggle('hidden', !game);
+  if (game) {
+    $('#tagline').textContent = `${game.n.length} lutins participent au tirage`;
+    $('#nameList').innerHTML = game.n.map(n => `<option value="${esc(n)}">`).join('');
+    $('#meName').value = ''; drawWheel(game.n); show('#step1');
+  } else {
+    $('#tagline').textContent = 'Fais tourner la roue pour savoir à qui tu offres un cadeau';
+    renderOrg();
+  }
+}
+addEventListener('hashchange', route);
+route();
+}
+</script>
+</body>
+</html>
