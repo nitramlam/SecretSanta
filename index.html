@@ -15,6 +15,7 @@
    LAYOUT: titre en haut, roue au centre, carte crème des actions dessous (à côté sur grand écran) */
 :root{--bg:#8e1023;--bg2:#4e0613;--ink:#fff6e8;--gold:#f1c24b;--pine:#1f5c45;--cream:#fbf4e6;--red:#c8102e;--paper-ink:#3a0710;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html{background:#4e0613}
 body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;
   background:radial-gradient(ellipse at 50% 30%,#b3162e 0%,var(--bg) 45%,var(--bg2) 100%) fixed}
 #snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
@@ -85,6 +86,20 @@ footer a{color:var(--gold)}
 @media(max-width:600px){#music{top:auto;bottom:16px;right:12px}#addPhoto{top:auto;bottom:78px;right:12px}#toast{bottom:16px;max-width:calc(100% - 96px);left:calc(50% - 34px)}}
 .photos{margin-top:22px;padding-top:18px;border-top:2px dashed #e2cfa8}
 .photos h3{margin:0 0 4px;font-size:18px}
+.admin{margin:6px 0 18px;padding:16px;border-radius:16px;background:#1f5c45;color:#fff6e8}
+.admin h3{margin:0 0 2px;font:700 26px/1.1 "Mountains of Christmas",cursive;color:var(--gold)}
+.admin h4{margin:16px 0 8px;font-size:16px}
+.admin .muted{opacity:.85;margin:0}
+.rule-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rule-form select{flex:1 1 110px;font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:10px;border:0;background:#fff;color:var(--paper-ink)}
+.rule-form span{font-weight:700}
+.rules{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
+.rules li{display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(255,246,232,.12);border-radius:10px;padding:4px 4px 4px 12px;font-weight:700}
+.rules button{min-height:34px;width:34px;padding:0;border-radius:50%;background:#fff6e8;color:var(--red);box-shadow:none;font-size:18px}
+.check{display:flex;gap:10px;align-items:center;margin-top:16px;font-weight:700;cursor:pointer}
+.check input{width:22px;height:22px;accent-color:var(--gold)}
+.results{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:4px}
+.results li{background:#fff;border-radius:10px;padding:8px 12px}
 .faces{display:flex;flex-wrap:wrap;gap:10px;list-style:none;padding:0;margin:12px 0 14px}
 .faces li{position:relative}
 .faces img{display:block;width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid var(--gold)}
@@ -145,6 +160,27 @@ footer a{color:var(--gold)}
       <p class="err" id="orgErr"></p>
       <ul class="chips" id="chips"></ul>
       <p class="muted" id="count"></p>
+      <div id="admin" class="admin hidden">
+        <h3>Mode lutin en chef</h3>
+        <p class="muted">Page secrète : ces réglages restent sur ton navigateur et personne ne les voit.</p>
+        <h4>Ne doivent pas tomber ensemble</h4>
+        <form id="exForm" class="rule-form">
+          <select id="exA" aria-label="Première personne"></select>
+          <span>et</span>
+          <select id="exB" aria-label="Deuxième personne"></select>
+          <button type="submit" class="alt">Ajouter</button>
+        </form>
+        <ul class="rules" id="exList"></ul>
+        <h4>Résultats imposés</h4>
+        <form id="fxForm" class="rule-form">
+          <select id="fxA" aria-label="Qui offre"></select>
+          <span>offre à</span>
+          <select id="fxB" aria-label="À qui"></select>
+          <button type="submit" class="alt">Imposer</button>
+        </form>
+        <ul class="rules" id="fxList"></ul>
+        <label class="check"><input type="checkbox" id="showRes"> Me montrer le tirage complet</label>
+      </div>
       <button class="big" id="makeLink">Créer le lien du tirage</button>
       <div class="link-box hidden" id="linkBox">
         <p><strong>Envoie ce lien à tout le monde</strong></p>
@@ -153,6 +189,7 @@ footer a{color:var(--gold)}
           <button id="copy">Copier le lien</button>
           <a class="btn alt" id="openLink" href="#">Tester</a>
         </div>
+        <ul class="results hidden" id="results"></ul>
         <p class="muted" style="margin:10px 0 0">Si tu changes la liste, crée un nouveau lien et renvoie-le à tout le monde.</p>
       </div>
       <div class="photos">
@@ -406,6 +443,7 @@ function renderOrg() {
   $('#count').textContent = names.length ? `${names.length} participant${names.length > 1 ? 's' : ''}` : 'Aucun participant pour l’instant.';
   $('#linkBox').classList.add('hidden');
   drawWheel(names);
+  if (isAdmin()) renderAdmin();
 }
 $('#addForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -421,11 +459,78 @@ $('#chips').addEventListener('click', e => {
 $('#makeLink').addEventListener('click', () => {
   if (names.length < 3) { $('#orgErr').textContent = 'Il faut au moins 3 participants.'; return; }
   $('#orgErr').textContent = '';
-  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  const url = (BASE || location.href.split('#')[0]) + '#s' + enc({n: names, s: seed});
+  let data;
+  if (isAdmin()) {
+    const r = solve();
+    if (r.err) { $('#orgErr').textContent = r.err; return; }
+    data = {n: names, m: r.m};
+    $('#results').innerHTML = r.m.map((j, i) => `<li><strong>${esc(names[i])}</strong> offre à <strong>${esc(names[j])}</strong></li>`).join('');
+    $('#results').classList.toggle('hidden', !$('#showRes').checked);
+  } else {
+    data = {n: names, s: crypto.getRandomValues(new Uint32Array(1))[0]};
+    $('#results').classList.add('hidden');
+  }
+  const url = (BASE || location.href.split('#')[0]) + '#s' + enc(data);
   $('#linkOut').value = url; $('#openLink').href = url;
   $('#linkBox').classList.remove('hidden');
 });
+
+// ---------- Page secrète « lutin en chef » : adresse du site + #lutin-en-chef ----------
+const ADMIN_HASH = 'lutin-en-chef';
+const isAdmin = () => location.hash.slice(1) === ADMIN_HASH;
+let rules;
+try { rules = JSON.parse(localStorage.getItem('ss-rules')) || null; } catch (e) { rules = null; }
+if (!rules || !Array.isArray(rules.ex) || !Array.isArray(rules.fx)) rules = {ex: [], fx: []};
+const saveRules = () => { try { localStorage.setItem('ss-rules', JSON.stringify(rules)); } catch (e) {} };
+const idxOf = s => names.findIndex(n => norm(n) === norm(s));
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function renderAdmin() {
+  const opts = names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  ['#exA', '#exB', '#fxA', '#fxB'].forEach((id, k) => { const v = $(id).value; $(id).innerHTML = opts; if (idxOf(v) >= 0) $(id).value = names[idxOf(v)]; else if (k % 2 && names[1]) $(id).value = names[1]; });
+  const li = (k, i, html) => `<li><span>${html}</span><button type="button" data-k="${k}" data-i="${i}" aria-label="Retirer">×</button></li>`;
+  const ok = ([a, b]) => idxOf(a) >= 0 && idxOf(b) >= 0;
+  $('#exList').innerHTML = rules.ex.map((p, i) => ok(p) ? li('ex', i, `${esc(p[0])} et ${esc(p[1])} ne tombent pas ensemble`) : '').join('');
+  $('#fxList').innerHTML = rules.fx.map((p, i) => ok(p) ? li('fx', i, `${esc(p[0])} offre à ${esc(p[1])}`) : '').join('');
+}
+function addRule(kind, a, b) {
+  $('#orgErr').textContent = '';
+  if (norm(a) === norm(b)) { $('#orgErr').textContent = 'Choisis deux personnes différentes.'; return; }
+  const same = p => kind === 'ex' ? (norm(p[0]) === norm(a) && norm(p[1]) === norm(b)) || (norm(p[0]) === norm(b) && norm(p[1]) === norm(a)) : norm(p[0]) === norm(a);
+  rules[kind] = rules[kind].filter(p => !same(p)); // un seul résultat imposé par personne : le nouveau remplace l'ancien
+  rules[kind].push([a, b]); saveRules(); renderAdmin(); $('#linkBox').classList.add('hidden');
+}
+$('#exForm').addEventListener('submit', e => { e.preventDefault(); addRule('ex', $('#exA').value, $('#exB').value); });
+$('#fxForm').addEventListener('submit', e => { e.preventDefault(); addRule('fx', $('#fxA').value, $('#fxB').value); });
+$('#admin').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  rules[b.dataset.k].splice(+b.dataset.i, 1); saveRules(); renderAdmin(); $('#linkBox').classList.add('hidden');
+});
+$('#showRes').addEventListener('change', () => { if ($('#results').innerHTML) $('#results').classList.toggle('hidden', !$('#showRes').checked); });
+// Tirage qui respecte les règles : personne ne s'offre à soi-même, chacun reçoit une seule fois
+function solve() {
+  const N = names.length, ban = Array.from({length: N}, () => new Set()), m = Array(N).fill(-1), used = new Set();
+  for (const [a, b] of rules.ex) { const i = idxOf(a), j = idxOf(b); if (i >= 0 && j >= 0) { ban[i].add(j); ban[j].add(i); } }
+  for (const [a, b] of rules.fx) {
+    const i = idxOf(a), j = idxOf(b); if (i < 0 || j < 0) continue;
+    if (used.has(j)) return {err: `${names[j]} est imposé à deux personnes : retire un des deux.`};
+    if (ban[i].has(j)) return {err: `${names[i]} → ${names[j]} est à la fois imposé et interdit.`};
+    m[i] = j; used.add(j);
+  }
+  const order = shuffle([...Array(N).keys()].filter(i => m[i] < 0));
+  let steps = 0;
+  const rec = k => {
+    if (k === order.length) return true;
+    if (++steps > 200000) return false;
+    const i = order[k];
+    for (const j of shuffle([...Array(N).keys()].filter(j => j !== i && !used.has(j) && !ban[i].has(j)))) {
+      m[i] = j; used.add(j);
+      if (rec(k + 1)) return true;
+      used.delete(j);
+    }
+    m[i] = -1; return false;
+  };
+  return rec(0) ? {m} : {err: 'Impossible de faire un tirage avec toutes ces règles : retires-en une.'};
+}
 $('#copy').addEventListener('click', async () => {
   const b = $('#copy');
   try { await navigator.clipboard.writeText($('#linkOut').value); b.textContent = 'Copié !'; }
@@ -489,8 +594,13 @@ function route() {
   game = null;
   const h = location.hash.slice(1);
   if (h[0] === 's') {
-    try { const d = dec(h.slice(1)); if (Array.isArray(d.n) && d.n.length >= 3) game = {n: d.n.map(String), map: draw(d.n.length, d.s >>> 0)}; } catch (e) {}
+    try {
+      const d = dec(h.slice(1)), N = Array.isArray(d.n) ? d.n.length : 0;
+      const okMap = Array.isArray(d.m) && d.m.length === N && new Set(d.m).size === N && d.m.every((j, i) => Number.isInteger(j) && j >= 0 && j < N && j !== i);
+      if (N >= 3) game = {n: d.n.map(String), map: okMap ? d.m : draw(N, d.s >>> 0)};
+    } catch (e) {}
   }
+  $('#admin').classList.toggle('hidden', !isAdmin());
   $('#org').classList.toggle('hidden', !!game);
   $('#play').classList.toggle('hidden', !game);
   $('#newDraw').parentElement.classList.toggle('hidden', !game);
