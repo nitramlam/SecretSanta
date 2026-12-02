@@ -157,11 +157,11 @@ footer a{color:var(--gold)}
       </div>
       <div class="photos">
         <h3>Les têtes des boules de Noël</h3>
-        <ul class="faces" id="faces"></ul>
+        <ul class="faces"></ul>
         <div class="row">
-          <button type="button" class="alt" id="addPhoto2">Ajouter des photos</button>
+          <button type="button" class="alt add-photos">Ajouter des photos</button>
         </div>
-        <p class="muted" id="facesNote" style="margin:10px 0 0"></p>
+        <p class="muted faces-note" style="margin:10px 0 0"></p>
       </div>
     </section>
 
@@ -188,6 +188,12 @@ footer a{color:var(--gold)}
         <div class="who" id="who"></div>
         <p class="muted">Chut… garde le secret jusqu'au jour J !</p>
         <button class="alt" id="again">Revoir la roue</button>
+        <div class="photos" style="text-align:left">
+          <h3>Pendant que t'y es : les têtes des boules de Noël</h3>
+          <ul class="faces"></ul>
+          <button type="button" class="alt add-photos">Ajouter des photos</button>
+          <p class="muted faces-note" style="margin:10px 0 0"></p>
+        </div>
       </div>
     </section>
   </div>
@@ -369,15 +375,18 @@ $('#photoIn').addEventListener('change', async e => {
   else toast('Cette image n’a pas pu être lue.');
 });
 $('#addPhoto').addEventListener('click', () => $('#photoIn').click());
-$('#addPhoto2').addEventListener('click', () => $('#photoIn').click());
+document.querySelectorAll('.add-photos').forEach(b => b.addEventListener('click', () => $('#photoIn').click()));
 function renderFaces() {
   const list = shared ? shared.map(d => `<li><img src="${d.img}" alt=""><button type="button" data-id="${d.id}" aria-label="Retirer cette tête">×</button></li>`)
                       : heads().map(h => `<li><img src="${h}" alt=""></li>`);
-  $('#faces').innerHTML = list.join('') || '<li class="muted">Aucune tête : les boules seront toutes simples.</li>';
-  $('#facesNote').textContent = shared ? 'Les têtes sont partagées : tout le monde voit les mêmes boules.'
-                                       : 'Connexion à la base impossible pour l’instant : les photos ajoutées restent sur ce navigateur.';
+  const html = list.join('') || '<li class="muted">Aucune tête : les boules seront toutes simples.</li>';
+  document.querySelectorAll('.faces').forEach(u => u.innerHTML = html);
+  const note = shared ? 'Les têtes sont partagées : tout le monde voit les mêmes boules.'
+                      : 'Connexion à la base impossible pour l’instant : les photos ajoutées restent sur ce navigateur.';
+  document.querySelectorAll('.faces-note').forEach(p => p.textContent = note);
 }
-$('#faces').addEventListener('click', async e => {
+document.addEventListener('click', async e => {
+  if (!e.target.closest('.faces')) return;
   const b = e.target.closest('button[data-id]'); if (!b) return;
   b.disabled = true;
   try { const r = await fb(`heads/${b.dataset.id}`, {method: 'DELETE'}); if (!r.ok) throw 0; toast('Tête retirée.'); }
