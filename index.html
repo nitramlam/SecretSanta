@@ -86,6 +86,17 @@ footer a{color:var(--gold)}
 @media(max-width:600px){#music{top:auto;bottom:16px;right:12px}#addPhoto{top:auto;bottom:78px;right:12px}#toast{bottom:16px;max-width:calc(100% - 96px);left:calc(50% - 34px)}}
 .photos{margin-top:22px;padding-top:18px;border-top:2px dashed #e2cfa8}
 .photos h3{margin:0 0 4px;font-size:18px}
+.pick{list-style:none;padding:0;margin:4px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.pick button{width:100%;min-height:52px;padding:6px 12px;border-radius:14px;background:#fff;color:var(--paper-ink);border:3px solid var(--gold);box-shadow:0 4px 0 #d9b44a;font-size:17px;line-height:1.15;word-break:break-word}
+.pick li:nth-child(3n+1) button{border-color:var(--red);box-shadow:0 4px 0 #8e1023}
+.pick li:nth-child(3n+2) button{border-color:var(--pine);box-shadow:0 4px 0 #0f3528}
+.pick button:hover{background:#fff6e8}
+.pick button:active{transform:translateY(2px);box-shadow:none}
+.admin .rule-form select{appearance:none;-webkit-appearance:none;border:2px solid var(--gold);padding-right:38px;font-weight:700;cursor:pointer;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7l5 6 5-6z' fill='%23c8102e'/%3E%3C/svg%3E") no-repeat right 12px center/16px}
+.admin button.alt{background:var(--gold);color:#5c0816;box-shadow:0 4px 0 #9a7418}
+@media(max-width:600px){#addPhoto{display:none}}
+.status{font-size:14px;font-weight:700;background:#f1e5cc;border-radius:10px;padding:8px 12px}
+.status:empty{display:none}
 .admin{margin:6px 0 18px;padding:16px;border-radius:16px;background:#1f5c45;color:#fff6e8}
 .admin h3{margin:0 0 2px;font:700 26px/1.1 "Mountains of Christmas",cursive;color:var(--gold)}
 .admin h4{margin:16px 0 8px;font-size:16px}
@@ -152,7 +163,8 @@ footer a{color:var(--gold)}
     <!-- Vue organisateur -->
     <section id="org" class="card hidden">
       <h2>Organise le tirage</h2>
-      <p>Ajoute les prénoms des participants, puis crée le lien à leur envoyer.</p>
+      <p>Ajoute les prénoms, règle les duos si tu veux, puis lance le tirage. Tes amis n'auront qu'à ouvrir l'adresse du site.</p>
+      <p class="status" id="drawStatus"></p>
       <form id="addForm" class="row">
         <input type="text" id="newName" placeholder="Prénom" autocomplete="off" maxlength="30" aria-label="Prénom à ajouter">
         <button type="submit" class="alt">Ajouter</button>
@@ -181,16 +193,16 @@ footer a{color:var(--gold)}
         <ul class="rules" id="fxList"></ul>
         <label class="check"><input type="checkbox" id="showRes"> Me montrer le tirage complet</label>
       </div>
-      <button class="big" id="makeLink">Créer le lien du tirage</button>
+      <button class="big" id="makeLink">Lancer le tirage</button>
       <div class="link-box hidden" id="linkBox">
-        <p><strong>Envoie ce lien à tout le monde</strong></p>
-        <input type="text" id="linkOut" readonly aria-label="Lien du tirage">
+        <p><strong id="linkTitle">Tirage enregistré ! Envoie simplement l'adresse du site :</strong></p>
+        <input type="text" id="linkOut" readonly aria-label="Adresse à envoyer">
         <div class="row">
           <button id="copy">Copier le lien</button>
           <a class="btn alt" id="openLink" href="#">Tester</a>
         </div>
         <ul class="results hidden" id="results"></ul>
-        <p class="muted" style="margin:10px 0 0">Si tu changes la liste, crée un nouveau lien et renvoie-le à tout le monde.</p>
+        <p class="muted" style="margin:10px 0 0">Si tu changes la liste ou les règles, relance le tirage : l'adresse reste la même, inutile de la renvoyer. Évite juste de le faire une fois que des gens ont vu leur résultat.</p>
       </div>
       <div class="photos">
         <h3>Les têtes des boules de Noël</h3>
@@ -204,14 +216,14 @@ footer a{color:var(--gold)}
 
     <!-- Vue participant -->
     <section id="play" class="card hidden">
-      <div id="step1">
+      <div id="step0">
+        <h2>Patience, lutin…</h2>
+        <p id="waitMsg">Chargement du tirage…</p>
+      </div>
+      <div id="step1" class="hidden">
         <h2>Qui es-tu ?</h2>
-        <p>Écris ton prénom pour débloquer la roue.</p>
-        <form id="meForm" class="row">
-          <input type="text" id="meName" list="nameList" placeholder="Ton prénom" autocomplete="off" aria-label="Ton prénom">
-          <button type="submit">C'est moi</button>
-        </form>
-        <datalist id="nameList"></datalist>
+        <p>Choisis ton prénom pour débloquer la roue.</p>
+        <ul class="pick" id="pick"></ul>
         <p class="err" id="playErr"></p>
       </div>
       <div id="step2" class="hidden">
@@ -234,7 +246,6 @@ footer a{color:var(--gold)}
     </section>
   </div>
 
-  <footer><a href="#" id="newDraw">Organiser un autre tirage</a></footer>
 </main>
 
 <script>
@@ -456,22 +467,52 @@ $('#chips').addEventListener('click', e => {
   const b = e.target.closest('button[data-i]'); if (!b) return;
   names.splice(+b.dataset.i, 1); save(); renderOrg();
 });
-$('#makeLink').addEventListener('click', () => {
+// ---------- Le tirage est enregistré dans la base : tout le monde ouvre la même adresse ----------
+const siteUrl = () => BASE || location.href.split('#')[0];
+let savedDraw = null, confirmReplace = false;
+function parseDraw(d) {
+  const N = d && Array.isArray(d.n) ? d.n.length : 0;
+  if (N < 3) return null;
+  const okMap = Array.isArray(d.m) && d.m.length === N && new Set(d.m).size === N && d.m.every((j, i) => Number.isInteger(j) && j >= 0 && j < N && j !== i);
+  if (okMap) return {n: d.n.map(String), map: d.m, t: d.t};
+  return d.s != null ? {n: d.n.map(String), map: draw(N, d.s >>> 0), t: d.t} : null;
+}
+async function loadDraw() { // null : pas encore de tirage ; undefined : base injoignable
+  try {
+    const r = await fb('meta/draw');
+    if (r.status === 404) return null;
+    if (!r.ok) throw 0;
+    const f = (await r.json()).fields || {};
+    return parseDraw(JSON.parse(f.d?.stringValue || 'null'));
+  } catch (e) { return undefined; }
+}
+function showStatus() {
+  const g = savedDraw;
+  $('#drawStatus').textContent = g ? `Tirage enregistré${g.t ? ' le ' + new Date(g.t).toLocaleString('fr-FR', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'}) : ''} pour ${g.n.length} personnes.`
+                                   : g === null ? 'Aucun tirage enregistré pour l’instant.' : '';
+}
+function resetConfirm() { confirmReplace = false; $('#makeLink').textContent = savedDraw ? 'Refaire le tirage' : 'Lancer le tirage'; }
+$('#makeLink').addEventListener('click', async () => {
   if (names.length < 3) { $('#orgErr').textContent = 'Il faut au moins 3 participants.'; return; }
   $('#orgErr').textContent = '';
-  let data;
-  if (isAdmin()) {
-    const r = solve();
-    if (r.err) { $('#orgErr').textContent = r.err; return; }
-    data = {n: names, m: r.m};
-    $('#results').innerHTML = r.m.map((j, i) => `<li><strong>${esc(names[i])}</strong> offre à <strong>${esc(names[j])}</strong></li>`).join('');
-    $('#results').classList.toggle('hidden', !$('#showRes').checked);
-  } else {
-    data = {n: names, s: crypto.getRandomValues(new Uint32Array(1))[0]};
-    $('#results').classList.add('hidden');
+  const r = solve();
+  if (r.err) { $('#orgErr').textContent = r.err; return; }
+  if (savedDraw && !confirmReplace) { confirmReplace = true; $('#makeLink').textContent = 'Un tirage existe déjà : clique encore pour le remplacer'; return; }
+  const data = {n: names, m: r.m, t: Date.now()};
+  $('#makeLink').disabled = true;
+  let ok = false;
+  try { ok = (await fb('meta/draw', {method: 'PATCH', body: JSON.stringify({fields: {d: {stringValue: JSON.stringify(data)}}})})).ok; } catch (e) {}
+  $('#makeLink').disabled = false; resetConfirm();
+  $('#results').innerHTML = r.m.map((j, i) => `<li><strong>${esc(names[i])}</strong> offre à <strong>${esc(names[j])}</strong></li>`).join('');
+  $('#results').classList.toggle('hidden', !$('#showRes').checked);
+  if (ok) {
+    savedDraw = parseDraw(data); showStatus(); resetConfirm();
+    $('#linkTitle').textContent = 'Tirage enregistré ! Envoie simplement l’adresse du site :';
+    $('#linkOut').value = siteUrl(); toast('Tirage enregistré !');
+  } else { // secours : le tirage voyage dans un lien
+    $('#linkTitle').textContent = 'La base ne répond pas. Envoie plutôt ce lien de secours, qui contient le tirage :';
+    $('#linkOut').value = siteUrl() + '#s' + enc(data);
   }
-  const url = (BASE || location.href.split('#')[0]) + '#s' + enc(data);
-  $('#linkOut').value = url; $('#openLink').href = url;
   $('#linkBox').classList.remove('hidden');
 });
 
@@ -537,16 +578,17 @@ $('#copy').addEventListener('click', async () => {
   catch (e) { $('#linkOut').select(); b.textContent = 'Sélectionné : Ctrl+C'; }
   setTimeout(() => b.textContent = 'Copier le lien', 2000);
 });
-$('#openLink').addEventListener('click', e => { e.preventDefault(); location.hash = $('#linkOut').value.split('#')[1]; });
+$('#openLink').addEventListener('click', e => { e.preventDefault(); const u = $('#linkOut').value; history.pushState(null, '', u.includes('#') ? u : u.split('#')[0]); route(); scrollTo(0, 0); });
 
 // ---------- Vue participant ----------
 let game = null, me = -1, others = [];
-function show(step) { ['#step1', '#step2', '#step3'].forEach(s => $(s).classList.toggle('hidden', s !== step)); }
-$('#meForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const v = norm($('#meName').value);
-  me = game.n.findIndex(n => norm(n) === v);
-  if (me < 0) { $('#playErr').textContent = 'Prénom introuvable. Participants : ' + game.n.join(', '); return; }
+function show(step) { ['#step0', '#step1', '#step2', '#step3'].forEach(s => $(s).classList.toggle('hidden', s !== step)); }
+function renderPick() {
+  $('#pick').innerHTML = game.n.map((n, i) => `<li><button type="button" data-i="${i}">${esc(n)}</button></li>`).join('');
+}
+$('#pick').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  me = +b.dataset.i;
   $('#playErr').textContent = '';
   others = game.n.filter((_, i) => i !== me);
   drawWheel(others);
@@ -554,20 +596,22 @@ $('#meForm').addEventListener('submit', e => {
   show('#step2'); spinLabel();
   $('#wheelTap').scrollIntoView({behavior: 'smooth', block: 'center'});
 });
+
 // ---------- Bouton (et roue) pour tourner ----------
 let spinning = false;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function spinLabel() {
   const done = !!game && !$('#step3').classList.contains('hidden');
-  $('#wheelBtn').textContent = game ? 'Tourner la roue' : 'Essayer la roue';
+  $('#wheelBtn').textContent = view === 'play' ? 'Tourner la roue' : 'Essayer la roue';
   $('#wheelBtn').classList.toggle('hidden', done);
   $('#wheelTap').style.cursor = done ? 'default' : '';
 }
 async function spinAction() {
   if (spinning) return;
+  if (view === 'play' && !game) { toast('Le tirage n’est pas encore prêt.'); return; }
   if (game && !$('#step1').classList.contains('hidden')) {
-    $('#playErr').textContent = 'Écris d’abord ton prénom ici pour pouvoir tourner la roue.';
-    $('#play').scrollIntoView({behavior: 'smooth', block: 'center'}); $('#meName').focus(); return;
+    $('#playErr').textContent = 'Choisis d’abord ton prénom ici pour pouvoir tourner la roue.';
+    $('#play').scrollIntoView({behavior: 'smooth', block: 'center'}); $('#pick button')?.focus(); return;
   }
   if (game && !$('#step3').classList.contains('hidden')) return; // tirage déjà révélé : pas de relance
   if (list.length < 2) { toast('Ajoute au moins 2 prénoms pour essayer la roue.'); return; }
@@ -586,31 +630,35 @@ async function spinAction() {
 $('#wheelBtn').addEventListener('click', spinAction);
 $('#wheelTap').addEventListener('click', spinAction);
 $('#wheelTap').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spinAction(); } });
-$('#notMe').addEventListener('click', () => { $('#meName').value = ''; drawWheel(game.n); show('#step1'); spinLabel(); $('#meName').focus(); });
-$('#newDraw').addEventListener('click', e => { e.preventDefault(); history.replaceState(null, '', location.href.split('#')[0]); route(); });
+$('#notMe').addEventListener('click', () => { me = -1; drawWheel(game.n); show('#step1'); spinLabel(); $('#pick button')?.focus(); });
 
 // ---------- Routage ----------
-function route() {
-  game = null;
-  const h = location.hash.slice(1);
-  if (h[0] === 's') {
-    try {
-      const d = dec(h.slice(1)), N = Array.isArray(d.n) ? d.n.length : 0;
-      const okMap = Array.isArray(d.m) && d.m.length === N && new Set(d.m).size === N && d.m.every((j, i) => Number.isInteger(j) && j >= 0 && j < N && j !== i);
-      if (N >= 3) game = {n: d.n.map(String), map: okMap ? d.m : draw(N, d.s >>> 0)};
-    } catch (e) {}
+// Adresse normale : page des invités (tirage lu dans la base). #lutin-en-chef : page secrète.
+let view = 'play', routeId = 0;
+async function route() {
+  const id = ++routeId, h = location.hash.slice(1);
+  game = null; me = -1;
+  view = h === ADMIN_HASH ? 'admin' : 'play';
+  $('#admin').classList.toggle('hidden', view !== 'admin');
+  $('#org').classList.toggle('hidden', view !== 'admin');
+  $('#play').classList.toggle('hidden', view !== 'play');
+  if (view === 'admin') {
+    $('#tagline').textContent = 'Page secrète du lutin en chef';
+    renderOrg(); spinLabel(); resetConfirm();
+    const g = await loadDraw(); if (id !== routeId) return;
+    savedDraw = g; showStatus(); resetConfirm(); return;
   }
-  $('#admin').classList.toggle('hidden', !isAdmin());
-  $('#org').classList.toggle('hidden', !!game);
-  $('#play').classList.toggle('hidden', !game);
-  $('#newDraw').parentElement.classList.toggle('hidden', !game);
-  if (game) {
+  if (h[0] === 's') { try { game = parseDraw(dec(h.slice(1))); } catch (e) {} } // anciens liens
+  else {
+    show('#step0'); $('#waitMsg').textContent = 'Chargement du tirage…'; drawWheel([]); spinLabel();
+    const g = await loadDraw(); if (id !== routeId) return;
+    if (!g) { $('#waitMsg').textContent = g === null ? 'Le tirage n’a pas encore été fait. Reviens un peu plus tard !' : 'Impossible de charger le tirage pour le moment. Réessaie dans un instant.'; return; }
+    game = g;
+  }
+  if (!game) { show('#step0'); $('#waitMsg').textContent = 'Ce lien ne fonctionne pas. Demande la bonne adresse à l’organisateur.'; return; }
+  {
     $('#tagline').textContent = `${game.n.length} lutins participent au tirage`;
-    $('#nameList').innerHTML = game.n.map(n => `<option value="${esc(n)}">`).join('');
-    $('#meName').value = ''; drawWheel(game.n); show('#step1'); spinLabel();
-  } else {
-    $('#tagline').textContent = 'Fais tourner la roue pour savoir à qui tu offres un cadeau';
-    renderOrg(); spinLabel();
+    renderPick(); drawWheel(game.n); show('#step1'); spinLabel();
   }
 }
 // ---------- Musique ----------
