@@ -180,14 +180,13 @@ footer a{color:var(--gold)}
       <div id="step2" class="hidden">
         <h2 id="hello"></h2>
         <p>La roue contient tous les autres participants. Appuie sur « Tourner la roue » ou directement sur la roue !</p>
-        <p class="muted" style="margin:12px 0 0">Le Père Noël veille : chacun tombe sur une personne différente, et relancer redonne toujours le même nom.</p>
+        <p class="muted" style="margin:12px 0 0">Le Père Noël veille : chacun tombe sur une personne différente. Un seul tour, alors savoure !</p>
         <button class="ghost" id="notMe" style="margin-top:8px">Ce n'est pas moi</button>
       </div>
       <div id="step3" class="reveal hidden">
         <p style="margin:0">Tu offres un cadeau à</p>
         <div class="who" id="who"></div>
         <p class="muted">Chut… garde le secret jusqu'au jour J !</p>
-        <button class="alt" id="again">Revoir la roue</button>
         <div class="photos" style="text-align:left">
           <h3>Pendant que t'y es : les têtes des boules de Noël</h3>
           <ul class="faces"></ul>
@@ -454,7 +453,10 @@ $('#meForm').addEventListener('submit', e => {
 let spinning = false;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function spinLabel() {
-  $('#wheelBtn').textContent = !game ? 'Essayer la roue' : $('#step3').classList.contains('hidden') ? 'Tourner la roue' : 'Relancer la roue';
+  const done = !!game && !$('#step3').classList.contains('hidden');
+  $('#wheelBtn').textContent = game ? 'Tourner la roue' : 'Essayer la roue';
+  $('#wheelBtn').classList.toggle('hidden', done);
+  $('#wheelTap').style.cursor = done ? 'default' : '';
 }
 async function spinAction() {
   if (spinning) return;
@@ -462,7 +464,7 @@ async function spinAction() {
     $('#playErr').textContent = 'Écris d’abord ton prénom ici pour pouvoir tourner la roue.';
     $('#play').scrollIntoView({behavior: 'smooth', block: 'center'}); $('#meName').focus(); return;
   }
-  if (game && !$('#step3').classList.contains('hidden')) { drawWheel(others); show('#step2'); await wait(60); }
+  if (game && !$('#step3').classList.contains('hidden')) return; // tirage déjà révélé : pas de relance
   if (list.length < 2) { toast('Ajoute au moins 2 prénoms pour essayer la roue.'); return; }
   spinning = true; $('#wheelBtn').disabled = true; $('#notMe').disabled = true;
   if (game) {
@@ -479,7 +481,6 @@ async function spinAction() {
 $('#wheelBtn').addEventListener('click', spinAction);
 $('#wheelTap').addEventListener('click', spinAction);
 $('#wheelTap').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spinAction(); } });
-$('#again').addEventListener('click', () => { drawWheel(others); show('#step2'); spinLabel(); });
 $('#notMe').addEventListener('click', () => { $('#meName').value = ''; drawWheel(game.n); show('#step1'); spinLabel(); $('#meName').focus(); });
 $('#newDraw').addEventListener('click', e => { e.preventDefault(); history.replaceState(null, '', location.href.split('#')[0]); route(); });
 
