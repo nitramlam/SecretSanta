@@ -86,12 +86,14 @@ footer a{color:var(--gold)}
 @media(max-width:600px){#music{top:auto;bottom:16px;right:12px}#addPhoto{top:auto;bottom:78px;right:12px}#toast{bottom:16px;max-width:calc(100% - 96px);left:calc(50% - 34px)}}
 .photos{margin-top:22px;padding-top:18px;border-top:2px dashed #e2cfa8}
 .photos h3{margin:0 0 4px;font-size:18px}
-.pick{list-style:none;padding:0;margin:4px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
-.pick button{width:100%;min-height:52px;padding:6px 12px;border-radius:14px;background:#fff;color:var(--paper-ink);border:3px solid var(--gold);box-shadow:0 4px 0 #d9b44a;font-size:17px;line-height:1.15;word-break:break-word}
-.pick li:nth-child(3n+1) button{border-color:var(--red);box-shadow:0 4px 0 #8e1023}
-.pick li:nth-child(3n+2) button{border-color:var(--pine);box-shadow:0 4px 0 #0f3528}
-.pick button:hover{background:#fff6e8}
-.pick button:active{transform:translateY(2px);box-shadow:none}
+.ac{position:relative;flex:1 1 180px}
+.ac input{width:100%}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:9;list-style:none;margin:0;padding:6px;background:var(--cream);border:3px solid var(--gold);border-radius:16px;box-shadow:0 12px 28px rgba(0,0,0,.3);max-height:260px;overflow:auto}
+.sugg button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border-radius:10px;background:transparent;color:var(--paper-ink);box-shadow:none;font:700 17px/1 Nunito,sans-serif;justify-content:flex-start}
+.sugg button::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px #f6d6dc}
+.sugg li:nth-child(3n+2) button::before{background:var(--pine);box-shadow:0 0 0 3px #d3e6dd}
+.sugg li:nth-child(3n) button::before{background:var(--gold);box-shadow:0 0 0 3px #f7ebc6}
+.sugg button:hover,.sugg button:focus-visible{background:#f3e3e5;outline:none}
 .admin .rule-form select{appearance:none;-webkit-appearance:none;border:2px solid var(--gold);padding-right:38px;font-weight:700;cursor:pointer;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7l5 6 5-6z' fill='%23c8102e'/%3E%3C/svg%3E") no-repeat right 12px center/16px}
 .admin button.alt{background:var(--gold);color:#5c0816;box-shadow:0 4px 0 #9a7418}
 @media(max-width:600px){#addPhoto{display:none}}
@@ -222,8 +224,14 @@ footer a{color:var(--gold)}
       </div>
       <div id="step1" class="hidden">
         <h2>Qui es-tu ?</h2>
-        <p>Choisis ton prénom pour débloquer la roue.</p>
-        <ul class="pick" id="pick"></ul>
+        <p>Écris ton prénom pour débloquer la roue.</p>
+        <form id="meForm" class="row">
+          <div class="ac">
+            <input type="text" id="meName" placeholder="Ton prénom" autocomplete="off" aria-label="Ton prénom" aria-autocomplete="list" aria-controls="sugg">
+            <ul id="sugg" class="sugg hidden" role="listbox"></ul>
+          </div>
+          <button type="submit">C'est moi</button>
+        </form>
         <p class="err" id="playErr"></p>
       </div>
       <div id="step2" class="hidden">
@@ -491,7 +499,7 @@ function showStatus() {
   $('#drawStatus').textContent = g ? `Tirage enregistré${g.t ? ' le ' + new Date(g.t).toLocaleString('fr-FR', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'}) : ''} pour ${g.n.length} personnes.`
                                    : g === null ? 'Aucun tirage enregistré pour l’instant.' : '';
 }
-function resetConfirm() { confirmReplace = false; $('#makeLink').textContent = savedDraw ? 'Refaire le tirage' : 'Lancer le tirage'; }
+function resetConfirm() { confirmReplace = false; $('#makeLink').textContent = 'Lancer le tirage'; }
 $('#makeLink').addEventListener('click', async () => {
   if (names.length < 3) { $('#orgErr').textContent = 'Il faut au moins 3 participants.'; return; }
   $('#orgErr').textContent = '';
@@ -506,7 +514,7 @@ $('#makeLink').addEventListener('click', async () => {
   $('#results').innerHTML = r.m.map((j, i) => `<li><strong>${esc(names[i])}</strong> offre à <strong>${esc(names[j])}</strong></li>`).join('');
   $('#results').classList.toggle('hidden', !$('#showRes').checked);
   if (ok) {
-    savedDraw = parseDraw(data); showStatus(); resetConfirm();
+    savedDraw = parseDraw(data); showStatus();
     $('#linkTitle').textContent = 'Tirage enregistré ! Envoie simplement l’adresse du site :';
     $('#linkOut').value = siteUrl(); toast('Tirage enregistré !');
   } else { // secours : le tirage voyage dans un lien
@@ -583,12 +591,11 @@ $('#openLink').addEventListener('click', e => { e.preventDefault(); const u = $(
 // ---------- Vue participant ----------
 let game = null, me = -1, others = [];
 function show(step) { ['#step0', '#step1', '#step2', '#step3'].forEach(s => $(s).classList.toggle('hidden', s !== step)); }
-function renderPick() {
-  $('#pick').innerHTML = game.n.map((n, i) => `<li><button type="button" data-i="${i}">${esc(n)}</button></li>`).join('');
-}
-$('#pick').addEventListener('click', e => {
-  const b = e.target.closest('button[data-i]'); if (!b) return;
-  me = +b.dataset.i;
+$('#meForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = norm($('#meName').value);
+  me = game.n.findIndex(n => norm(n) === v);
+  if (me < 0) { $('#playErr').textContent = 'Prénom introuvable. Participants : ' + game.n.join(', '); return; }
   $('#playErr').textContent = '';
   others = game.n.filter((_, i) => i !== me);
   drawWheel(others);
@@ -596,6 +603,35 @@ $('#pick').addEventListener('click', e => {
   show('#step2'); spinLabel();
   $('#wheelTap').scrollIntoView({behavior: 'smooth', block: 'center'});
 });
+// Suggestions de prénoms aux couleurs du site (remplace le menu gris du navigateur)
+const sugg = $('#sugg'), meIn = $('#meName');
+function showSugg() {
+  if (!game) return;
+  const q = norm(meIn.value), hits = game.n.filter(n => !q || norm(n).includes(q)).sort((x, y) => norm(y).startsWith(q) - norm(x).startsWith(q)).slice(0, 8);
+  if (!hits.length || (hits.length === 1 && norm(hits[0]) === q)) { sugg.classList.add('hidden'); return; }
+  sugg.innerHTML = hits.map(n => `<li><button type="button" role="option" data-n="${esc(n)}">${esc(n)}</button></li>`).join('');
+  sugg.classList.remove('hidden');
+}
+meIn.addEventListener('input', showSugg);
+meIn.addEventListener('focus', showSugg);
+meIn.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' && !sugg.classList.contains('hidden')) { e.preventDefault(); sugg.querySelector('button')?.focus(); }
+  if (e.key === 'Escape') sugg.classList.add('hidden');
+});
+sugg.addEventListener('keydown', e => {
+  const btns = [...sugg.querySelectorAll('button')], i = btns.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); btns[Math.min(i + 1, btns.length - 1)]?.focus(); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); i > 0 ? btns[i - 1].focus() : meIn.focus(); }
+  if (e.key === 'Escape') { sugg.classList.add('hidden'); meIn.focus(); }
+});
+sugg.addEventListener('mousedown', e => e.preventDefault()); // garde le focus pendant le clic
+sugg.addEventListener('click', e => {
+  const b = e.target.closest('button[data-n]'); if (!b) return;
+  meIn.value = b.dataset.n; sugg.classList.add('hidden');
+  $('#meForm').requestSubmit();
+});
+document.addEventListener('click', e => { if (!e.target.closest('.ac')) sugg.classList.add('hidden'); });
+$('#meForm').addEventListener('submit', () => sugg.classList.add('hidden'));
 
 // ---------- Bouton (et roue) pour tourner ----------
 let spinning = false;
@@ -610,8 +646,8 @@ async function spinAction() {
   if (spinning) return;
   if (view === 'play' && !game) { toast('Le tirage n’est pas encore prêt.'); return; }
   if (game && !$('#step1').classList.contains('hidden')) {
-    $('#playErr').textContent = 'Choisis d’abord ton prénom ici pour pouvoir tourner la roue.';
-    $('#play').scrollIntoView({behavior: 'smooth', block: 'center'}); $('#pick button')?.focus(); return;
+    $('#playErr').textContent = 'Écris d’abord ton prénom ici pour pouvoir tourner la roue.';
+    $('#play').scrollIntoView({behavior: 'smooth', block: 'center'}); $('#meName').focus(); return;
   }
   if (game && !$('#step3').classList.contains('hidden')) return; // tirage déjà révélé : pas de relance
   if (list.length < 2) { toast('Ajoute au moins 2 prénoms pour essayer la roue.'); return; }
@@ -630,7 +666,7 @@ async function spinAction() {
 $('#wheelBtn').addEventListener('click', spinAction);
 $('#wheelTap').addEventListener('click', spinAction);
 $('#wheelTap').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spinAction(); } });
-$('#notMe').addEventListener('click', () => { me = -1; drawWheel(game.n); show('#step1'); spinLabel(); $('#pick button')?.focus(); });
+$('#notMe').addEventListener('click', () => { $('#meName').value = ''; drawWheel(game.n); show('#step1'); spinLabel(); $('#meName').focus(); });
 
 // ---------- Routage ----------
 // Adresse normale : page des invités (tirage lu dans la base). #lutin-en-chef : page secrète.
@@ -646,7 +682,7 @@ async function route() {
     $('#tagline').textContent = 'Page secrète du lutin en chef';
     renderOrg(); spinLabel(); resetConfirm();
     const g = await loadDraw(); if (id !== routeId) return;
-    savedDraw = g; showStatus(); resetConfirm(); return;
+    savedDraw = g; showStatus(); return;
   }
   if (h[0] === 's') { try { game = parseDraw(dec(h.slice(1))); } catch (e) {} } // anciens liens
   else {
@@ -658,7 +694,7 @@ async function route() {
   if (!game) { show('#step0'); $('#waitMsg').textContent = 'Ce lien ne fonctionne pas. Demande la bonne adresse à l’organisateur.'; return; }
   {
     $('#tagline').textContent = `${game.n.length} lutins participent au tirage`;
-    renderPick(); drawWheel(game.n); show('#step1'); spinLabel();
+    $('#meName').value = ''; drawWheel(game.n); show('#step1'); spinLabel();
   }
 }
 // ---------- Musique ----------
