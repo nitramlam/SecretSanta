@@ -30,6 +30,16 @@ main{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:clamp(20
 header{text-align:center;margin-bottom:clamp(12px,3vw,28px)}
 h1{font:700 clamp(44px,8vw,76px)/1.05 "Mountains of Christmas",cursive;margin:0;color:var(--gold);text-shadow:0 3px 0 #5c0816,0 0 24px rgba(241,194,75,.35)}
 header p{margin:6px 0 0;font-size:17px;opacity:.9}
+.title-row{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap}
+.pen{width:40px;min-height:40px;padding:0;border-radius:50%;background:rgba(255,246,232,.15);color:var(--gold);box-shadow:none}
+.pen svg{width:20px;height:20px}
+header .sub{display:inline-block;margin:10px 0 4px;padding:6px 18px;background:var(--gold);color:#5c0816;font-weight:800;font-size:clamp(16px,2.6vw,20px);border-radius:999px;transform:rotate(-2deg);opacity:1;box-shadow:0 4px 0 #9a7418}
+header #tagline{font-size:15px;opacity:.8}
+.title-form{max-width:440px;margin:14px auto 0;padding:16px;border-radius:16px;background:var(--cream);color:var(--paper-ink);text-align:left;display:grid;gap:10px}
+.title-form label{display:grid;gap:4px;font-weight:700;font-size:14px}
+.wheel-col{display:grid;gap:22px;justify-items:center}
+.wheel-wrap{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.spin-under{width:min(100%,320px);margin:0}
 .stage{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(20px,4vw,48px);align-items:center}
 @media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}}
 .wheel-wrap{position:relative;width:min(100%,480px);aspect-ratio:1;margin:0 auto;filter:drop-shadow(0 18px 30px rgba(0,0,0,.45))}
@@ -72,6 +82,7 @@ footer a{color:var(--gold)}
 #addPhoto svg{width:24px;height:24px}
 #toast{position:fixed;left:50%;bottom:20px;z-index:7;transform:translate(-50%,140%);max-width:calc(100% - 32px);background:var(--cream);color:var(--paper-ink);border:2px solid var(--gold);border-radius:14px;padding:12px 18px;font-weight:700;box-shadow:0 10px 24px rgba(0,0,0,.35);transition:transform .3s;text-align:center}
 #toast.show{transform:translate(-50%,0)}
+@media(max-width:600px){#music{top:auto;bottom:16px;right:12px}#addPhoto{top:auto;bottom:78px;right:12px}#toast{bottom:16px;max-width:calc(100% - 96px);left:calc(50% - 34px)}}
 .photos{margin-top:22px;padding-top:18px;border-top:2px dashed #e2cfa8}
 .photos h3{margin:0 0 4px;font-size:18px}
 .faces{display:flex;flex-wrap:wrap;gap:10px;list-style:none;padding:0;margin:12px 0 14px}
@@ -94,14 +105,22 @@ footer a{color:var(--gold)}
 </button>
 <input type="file" id="photoIn" accept="image/*" multiple hidden>
 <div id="toast" role="status"></div>
+
 <main>
   <header>
-    <h1>Secret Santa</h1>
+    <div class="title-row"><h1 id="title">Secret Santa</h1><button type="button" class="pen" id="editTitle" aria-label="Modifier le titre" title="Modifier le titre"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button></div>
+    <p class="sub" id="subtitle">- de 10 balles faut pas déconner</p>
+    <form id="titleForm" class="title-form hidden">
+      <label>Titre<input type="text" id="titleIn" maxlength="40"></label>
+      <label>Sous-titre<input type="text" id="subIn" maxlength="70"></label>
+      <div class="row"><button type="submit">Enregistrer</button><button type="button" class="ghost" id="titleCancel">Annuler</button></div>
+    </form>
     <p id="tagline">Fais tourner la roue pour savoir à qui tu offres un cadeau</p>
   </header>
 
   <div class="stage">
-    <div class="wheel-wrap" aria-hidden="true">
+    <div class="wheel-col">
+    <div class="wheel-wrap" id="wheelTap" role="button" tabindex="0" aria-label="Tourner la roue">
       <svg id="wheel" viewBox="-215 -215 430 430"></svg>
       <svg viewBox="-215 -215 430 430">
         <circle r="206" fill="none" stroke="#f1c24b" stroke-width="14"/>
@@ -111,6 +130,8 @@ footer a{color:var(--gold)}
         <path d="M0-20 5.9-8.1 19-6.2 9.5 3 11.8 16.2 0 10 -11.8 16.2 -9.5 3 -19-6.2 -5.9-8.1Z" fill="#c8102e"/>
         <path d="M-17-222 17-222 0-182Z" fill="#f1c24b" stroke="#7a0a1b" stroke-width="3" stroke-linejoin="round"/>
       </svg>
+    </div>
+    <button type="button" class="big spin-under" id="wheelBtn">Tourner la roue</button>
     </div>
 
     <!-- Vue organisateur -->
@@ -158,8 +179,7 @@ footer a{color:var(--gold)}
       </div>
       <div id="step2" class="hidden">
         <h2 id="hello"></h2>
-        <p>La roue contient tous les autres participants. À toi de jouer !</p>
-        <button class="big" id="spin">Tourner la roue</button>
+        <p>La roue contient tous les autres participants. Appuie sur « Tourner la roue » ou directement sur la roue !</p>
         <p class="muted" style="margin:12px 0 0">Le Père Noël veille : chacun tombe sur une personne différente, et relancer redonne toujours le même nom.</p>
         <button class="ghost" id="notMe" style="margin-top:8px">Ce n'est pas moi</button>
       </div>
@@ -259,7 +279,38 @@ const isImg = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64
 let shared = null;      // [{id, img}] quand la base répond, sinon null
 let localOnly = [];     // photos ajoutées si la base ne répond pas
 const heads = () => shared ? shared.map(d => d.img) : HEADS.concat(localOnly);
+// ---------- Titre et sous-titre (partagés) ----------
+const T0 = {title: 'Secret Santa', sub: '- de 10 balles faut pas déconner'};
+function setTitles(t, sub) {
+  $('#title').textContent = t || T0.title;
+  $('#subtitle').textContent = sub || ''; $('#subtitle').classList.toggle('hidden', !sub);
+  document.title = t || T0.title;
+}
+async function loadTitles() {
+  try {
+    const r = await fb('meta/config'); if (!r.ok) return;
+    const f = (await r.json()).fields || {};
+    setTitles(String(f.title?.stringValue || '').slice(0, 40), String(f.sub?.stringValue ?? T0.sub).slice(0, 70));
+  } catch (e) {}
+}
+$('#editTitle').addEventListener('click', () => {
+  $('#titleIn').value = $('#title').textContent; $('#subIn').value = $('#subtitle').textContent;
+  $('#titleForm').classList.toggle('hidden'); $('#titleIn').focus();
+});
+$('#titleCancel').addEventListener('click', () => $('#titleForm').classList.add('hidden'));
+$('#titleForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const t = $('#titleIn').value.trim().slice(0, 40) || T0.title, sub = $('#subIn').value.trim().slice(0, 70);
+  setTitles(t, sub); $('#titleForm').classList.add('hidden');
+  try {
+    const r = await fb('meta/config', {method: 'PATCH', body: JSON.stringify({fields: {title: {stringValue: t}, sub: {stringValue: sub}}})});
+    if (!r.ok) throw 0; toast('Titre changé pour tout le monde !');
+  } catch (err) { toast('Titre changé ici seulement : la base ne répond pas.'); }
+});
+setTitles(T0.title, T0.sub);
+
 async function loadShared() {
+  loadTitles();
   try {
     const m = await fb('meta/seed');
     if (m.status === 404) { // première ouverture : on met les têtes de départ dans la base
@@ -275,8 +326,8 @@ async function loadShared() {
 }
 function renderSnow() {
   const H = heads();
-  $('#snow').innerHTML = Array.from({length: innerWidth < 600 ? 9 : 16}, (_, i) => {
-    const s = 46 + Math.random() * 38, d = 9 + Math.random() * 10;
+  $('#snow').innerHTML = Array.from({length: innerWidth < 600 ? 18 : 30}, (_, i) => {
+    const s = 42 + Math.random() * 40, d = 5 + Math.random() * 5;
     const img = H.length ? `background-image:url(${H[i % H.length]})` : 'background:radial-gradient(circle at 35% 30%,#fff6e8,var(--c) 60%)';
     return `<i class="orn" style="left:${Math.random() * 96}%;--s:${s}px;--dx:${(Math.random() - .5) * 160}px;--r:${(Math.random() - .5) * 60}deg;animation-duration:${d}s;animation-delay:-${Math.random() * d}s"><span style="animation-delay:-${Math.random() * 3}s"><b style="--c:${BALL[i % 4]};${img}"></b></span></i>`;
   }).join('');
@@ -387,19 +438,40 @@ $('#meForm').addEventListener('submit', e => {
   others = game.n.filter((_, i) => i !== me);
   drawWheel(others);
   $('#hello').textContent = `Salut ${game.n[me]} !`;
-  $('#spin').disabled = false;
-  show('#step2'); $('#spin').focus();
+  show('#step2'); spinLabel();
+  $('#wheelTap').scrollIntoView({behavior: 'smooth', block: 'center'});
 });
-$('#spin').addEventListener('click', async () => {
-  $('#spin').disabled = true; $('#notMe').disabled = true;
-  const target = game.n[game.map[me]];
-  await spinTo(others.indexOf(target));
-  $('#who').textContent = target;
-  $('#notMe').disabled = false;
-  show('#step3'); confetti();
-});
-$('#again').addEventListener('click', () => { drawWheel(others); $('#spin').disabled = false; show('#step2'); });
-$('#notMe').addEventListener('click', () => { $('#meName').value = ''; drawWheel(game.n); show('#step1'); $('#meName').focus(); });
+// ---------- Bouton (et roue) pour tourner ----------
+let spinning = false;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function spinLabel() {
+  $('#wheelBtn').textContent = !game ? 'Essayer la roue' : $('#step3').classList.contains('hidden') ? 'Tourner la roue' : 'Relancer la roue';
+}
+async function spinAction() {
+  if (spinning) return;
+  if (game && !$('#step1').classList.contains('hidden')) {
+    $('#playErr').textContent = 'Écris d’abord ton prénom ici pour pouvoir tourner la roue.';
+    $('#play').scrollIntoView({behavior: 'smooth', block: 'center'}); $('#meName').focus(); return;
+  }
+  if (game && !$('#step3').classList.contains('hidden')) { drawWheel(others); show('#step2'); await wait(60); }
+  if (list.length < 2) { toast('Ajoute au moins 2 prénoms pour essayer la roue.'); return; }
+  spinning = true; $('#wheelBtn').disabled = true; $('#notMe').disabled = true;
+  if (game) {
+    const target = game.n[game.map[me]];
+    await spinTo(others.indexOf(target));
+    $('#who').textContent = target; show('#step3');
+  } else {
+    const i = Math.floor(Math.random() * list.length);
+    await spinTo(i); toast(`La roue s’arrête sur ${list[i]} ! (c’était un essai)`);
+  }
+  confetti(); spinning = false; $('#wheelBtn').disabled = false; $('#notMe').disabled = false; spinLabel();
+  if (game) $('#play').scrollIntoView({behavior: 'smooth', block: 'center'});
+}
+$('#wheelBtn').addEventListener('click', spinAction);
+$('#wheelTap').addEventListener('click', spinAction);
+$('#wheelTap').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spinAction(); } });
+$('#again').addEventListener('click', () => { drawWheel(others); show('#step2'); spinLabel(); });
+$('#notMe').addEventListener('click', () => { $('#meName').value = ''; drawWheel(game.n); show('#step1'); spinLabel(); $('#meName').focus(); });
 $('#newDraw').addEventListener('click', e => { e.preventDefault(); history.replaceState(null, '', location.href.split('#')[0]); route(); });
 
 // ---------- Routage ----------
@@ -415,10 +487,10 @@ function route() {
   if (game) {
     $('#tagline').textContent = `${game.n.length} lutins participent au tirage`;
     $('#nameList').innerHTML = game.n.map(n => `<option value="${esc(n)}">`).join('');
-    $('#meName').value = ''; drawWheel(game.n); show('#step1');
+    $('#meName').value = ''; drawWheel(game.n); show('#step1'); spinLabel();
   } else {
     $('#tagline').textContent = 'Fais tourner la roue pour savoir à qui tu offres un cadeau';
-    renderOrg();
+    renderOrg(); spinLabel();
   }
 }
 // ---------- Musique ----------
@@ -438,8 +510,14 @@ mBtn.addEventListener('click', e => {
   try { localStorage.setItem('ss-music', wantMusic ? 'on' : 'off'); } catch (e) {}
   wantMusic ? play() : song.pause();
 });
-const firstTouch = e => { if (mBtn.contains(e.target)) return; if (wantMusic && song.paused) play(); removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };
-if (wantMusic) { play(); addEventListener('pointerdown', firstTouch); addEventListener('keydown', firstTouch); }
+// pointerup/touchend/click : les seuls gestes que les téléphones acceptent pour lancer du son
+const TOUCH = ['pointerup', 'touchend', 'click', 'keydown'];
+const firstTouch = e => {
+  if (mBtn.contains(e.target) || !wantMusic) return;
+  if (song.paused) play().then(() => { if (!song.paused) TOUCH.forEach(ev => removeEventListener(ev, firstTouch, true)); });
+};
+// Par défaut la musique se lance ; si le navigateur bloque, elle part au premier toucher n'importe où sur la page.
+if (wantMusic) { play(); TOUCH.forEach(ev => addEventListener(ev, firstTouch, true)); }
 setBtn(false);
 
 addEventListener('hashchange', route);
